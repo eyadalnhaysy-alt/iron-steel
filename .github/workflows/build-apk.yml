@@ -16,7 +16,11 @@ jobs:
         run: |
           echo "== Repo root before unpack =="
           ls -la
-          ZIP="$(ls -t ./*.zip 2>/dev/null | head -n1 || true)"
+          if [ -f project.zip ]; then
+            ZIP="project.zip"
+          else
+            ZIP="$(ls -t ./*.zip 2>/dev/null | head -n1 || true)"
+          fi
           if [ -n "$ZIP" ]; then
             echo "Unpacking: $ZIP"
             unzip -q -o "$ZIP"
@@ -31,7 +35,7 @@ jobs:
           fi
           echo "== Repo root after unpack =="
           ls -la
-          test -f package.json || { echo "ERROR: package.json not found. Upload project.zip to the repo root."; exit 1; }
+          test -f package.json || { echo "ERROR: package.json not found. Upload the project.zip that Claude sent (about 700 KB) to the repo root, not the AI Studio export."; exit 1; }
 
       - uses: actions/setup-node@v4
         with:
