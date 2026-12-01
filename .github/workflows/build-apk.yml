@@ -11,13 +11,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # لو رفعت المشروع كملف واحد (project.zip) من الجوال، يُفك هنا تلقائيًا
-      - name: Unpack project.zip if present
+      # يفك أي ملف zip في جذر المستودع (حتى لو اختلف اسمه) ويصلح المسار لو كان داخل مجلد
+      - name: Unpack project zip
         run: |
-          if [ -f project.zip ]; then
-            unzip -q -o project.zip
-            echo "project.zip unpacked"
+          echo "== Repo root before unpack =="
+          ls -la
+          ZIP="$(ls -t ./*.zip 2>/dev/null | head -n1 || true)"
+          if [ -n "$ZIP" ]; then
+            echo "Unpacking: $ZIP"
+            unzip -q -o "$ZIP"
           fi
+          if [ ! -f package.json ]; then
+            P="$(find . -maxdepth 3 -name package.json -not -path '*/node_modules/*' | head -n1 || true)"
+            if [ -n "$P" ]; then
+              D="$(dirname "$P")"
+              echo "package.json found in $D, copying up"
+              cp -a "$D"/. .
+            fi
+          fi
+          echo "== Repo root after unpack =="
+          ls -la
+          test -f package.json || { echo "ERROR: package.json not found. Upload project.zip to the repo root."; exit 1; }
 
       - uses: actions/setup-node@v4
         with:
@@ -38,7 +52,19 @@ jobs:
         run: |
           npx cap add android
           node scripts/patch-android.mjs
-          npx cap sync android
+
+      # لو وضعت icon.png و/أو splash.png في جذر المستودع تُستخدم كأيقونة وصورة بداية
+      - name: Generate app icon and splash
+        run: |
+          mkdir -p assets
+          if [ -f icon.png ]; then cp icon.png assets/icon.png; fi
+          if [ -f splash.png ]; then cp splash.png assets/splash.png; fi
+          if [ -f assets/icon.png ] || [ -f assets/splash.png ]; then
+            npx capacitor-assets generate --android --assetPath assets --iconBackgroundColor '#000000' --splashBackgroundColor '#000000'
+          fi
+
+      - name: Sync Capacitor
+        run: npx cap sync android
 
       - name: Build debug APK
         working-directory: android
@@ -52,4 +78,3 @@ jobs:
           name: iron-steel-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          
